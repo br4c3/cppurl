@@ -7,6 +7,11 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 add_executable(main
     src/main.cpp
+    src/token.cpp
+    src/lexer.cpp
+    src/parser.cpp
+    src/ast.cpp
+    src/interpreter.cpp
 )
 
 target_include_directories(main
@@ -23,6 +28,11 @@ include(CTest)  # Automatically enables testing unless BUILD_TESTING=OFF
 if(BUILD_TESTING)
     add_executable(test_main
         src/main.cpp
+        src/token.cpp
+        src/lexer.cpp
+        src/parser.cpp
+        src/ast.cpp
+        src/interpreter.cpp
     )
 
     target_include_directories(test_main
