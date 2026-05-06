@@ -17,6 +17,7 @@ private:
 
     ASTNode* statement();
     ASTNode* assignment();
+    ASTNode* declaration();
     ASTNode* expr();
     ASTNode* term();
     ASTNode* factor();

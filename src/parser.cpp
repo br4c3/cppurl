@@ -51,6 +51,10 @@ void Parser::eat(TokenType expectedType) {
 }
 
 ASTNode* Parser::statement() {
+    if (currentToken.type == TokenType::TYPE_INT ||
+        currentToken.type == TokenType::TYPE_STRING) {
+            return declaration();
+    }
     return assignment();
 }
 
@@ -77,6 +81,33 @@ ASTNode* Parser::assignment() {
     }
 
     return left;
+}
+
+ASTNode* Parser::declaration() {
+    Token typeToken = currentToken;
+
+    if (currentToken.type == TokenType::TYPE_INT) {
+        eat(TokenType::TYPE_INT);
+    } else if (currentToken.type == TokenType::TYPE_STRING) {
+        eat(TokenType::TYPE_STRING);
+    } else {
+        std::cerr << "Expected type, got "
+                  << tokenTypeToString(currentToken.type)
+                  << std::endl;
+        std::exit(1);
+    }
+
+    Token nameToken = currentToken;
+    eat(TokenType::IDENTIFIER);
+    eat(TokenType::ASSIGN);
+
+    ASTNode* valueNode = assignment();
+
+    ASTNode* node = new ASTNode(typeToken);
+    node->children.push_back(new ASTNode(nameToken));
+    node->children.push_back(valueNode);
+
+    return node;
 }
 
 ASTNode* Parser::expr() {

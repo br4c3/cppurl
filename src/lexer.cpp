@@ -29,6 +29,7 @@ Token Lexer::nextToken() {
 
     pos++;
 
+    // Operators
     if (current == '=') return {TokenType::ASSIGN, "="};
     if (current == '+') return {TokenType::PLUS, "+"};
     if (current == '-') return {TokenType::SUB, "-"};
@@ -69,6 +70,9 @@ Token Lexer::readIdentifier() {
         name += input[pos];
         pos++;
     }
+
+    if (name == "int") return {TokenType::TYPE_INT, name};
+    if (name == "str") return {TokenType::TYPE_STRING, name};
 
     return {TokenType::IDENTIFIER, name};
 }
