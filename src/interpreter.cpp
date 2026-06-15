@@ -3,6 +3,32 @@
 #include <iostream>
 #include <cstdlib>
 
+Interpreter::Interpreter() {
+    functions["print"] = [this](const std::vector<Value>& args) -> Value {
+        if (args.size() != 1) {
+            std::cerr << "print() expects 1 arguments."
+                      << std::endl;
+            std::exit(1);
+        }
+
+        printValue(args[0]);
+
+        return args[0];
+    };
+
+    functions["add"] = [](const std::vector<Value> & args) -> Value {
+        if (args.size() != 2) {
+            std::cerr << "add() expects 2 arguments."
+                      << std::endl;
+            std::exit(1);
+        }
+
+        return Value::makeInt(
+            args[0].intValue + args[1].intValue
+        );
+    };
+}
+
 void Interpreter::execute(ASTNode* root) {
     if (root->token.type != TokenType::PROGRAM) {
         eval(root);
@@ -41,8 +67,7 @@ Value Interpreter::eval(ASTNode* node) {
                 return Value::makeString(left.stringValue + right.stringValue);
             }
 
-            std::cerr << "Runtime error: invalid types for +."
-                      << std::endl;
+            std::cerr << "Runtime error: invalid types for +." << std::endl;
             std::exit(1);
         }
 
@@ -51,8 +76,7 @@ Value Interpreter::eval(ASTNode* node) {
             Value right = eval(node->children[1]);
 
             if (left.type != ValueType::INT || right.type != ValueType::INT) {
-                std::cerr << "Runtime error: - only supports int."
-                          << std::endl;
+                std::cerr << "Runtime error: - only supports int." << std::endl;
                 std::exit(1);
             }
 
@@ -64,8 +88,7 @@ Value Interpreter::eval(ASTNode* node) {
             Value right = eval(node->children[1]);
 
             if (left.type != ValueType::INT || right.type != ValueType::INT) {
-                std::cerr << "Runtime error: * only supports int."
-                          << std::endl;
+                std::cerr << "Runtime error: * only supports int." << std::endl;
                 std::exit(1);
             }
 
@@ -77,14 +100,12 @@ Value Interpreter::eval(ASTNode* node) {
             Value right = eval(node->children[1]);
 
             if (left.type != ValueType::INT || right.type != ValueType::INT) {
-                std::cerr << "Runtime error: / only supports int."
-                          << std::endl;
+                std::cerr << "Runtime error: / only supports int." << std::endl;
                 std::exit(1);
             }
 
             if (right.intValue == 0) {
-                std::cerr << "Runtime error: division by zero."
-                          << std::endl;
+                std::cerr << "Runtime error: division by zero." << std::endl;
                 std::exit(1);
             }
 
@@ -109,105 +130,93 @@ Value Interpreter::evalIdentifier(ASTNode* node) {
     auto it = variables.find(name);
     if (it == variables.end()) {
         std::cerr << "Runtime error: undefined variable '"
-                  << name
-                  << "'."
-                  << std::endl;
+                  << name << "'." << std::endl;
         std::exit(1);
     }
 
-    return it->second;
+    return it->second.value;
 }
 
 Value Interpreter::evalAssign(ASTNode* node) {
     std::string name = node->children[0]->token.value;
+
+    auto it = variables.find(name);
+    if (it == variables.end()) {
+        std::cerr << "Runtime error: variable '"
+                  << name
+                  << "' is not declared."
+                  << std::endl;
+        std::exit(1);
+    }
+
     Value value = eval(node->children[1]);
 
-    variables[name] = value;
+    if (it->second.type != value.type) {
+        std::cerr << "Runtime error: type mismatch in assignment to '"
+                  << name << "'." << std::endl;
+        std::exit(1);
+    }
 
+    it->second.value = value;
     return value;
 }
 
 Value Interpreter::evalDeclaration(ASTNode* node) {
     std::string name = node->children[0]->token.value;
+
+    if (variables.find(name) != variables.end()) {
+        std::cerr << "Runtime error: variable '"
+                  << name
+                  << "' is already declared."
+                  << std::endl;
+        std::exit(1);
+    }
+
     Value value = eval(node->children[1]);
+
+    Variable var;
 
     if (node->token.type == TokenType::TYPE_INT) {
         if (value.type != ValueType::INT) {
             std::cerr << "Runtime error: expected int." << std::endl;
             std::exit(1);
         }
-    }
 
-    if (node->token.type == TokenType::TYPE_STRING) {
+        var.type = ValueType::INT;
+    } else if (node->token.type == TokenType::TYPE_STRING) {
         if (value.type != ValueType::STRING) {
             std::cerr << "Runtime error: expected string." << std::endl;
             std::exit(1);
         }
+
+        var.type = ValueType::STRING;
     }
 
-    variables[name] = value;
+    var.value = value;
+    variables[name] = var;
+
     return value;
 }
 
 Value Interpreter::evalFunctionCall(ASTNode* node) {
     const std::string& funcName = node->token.value;
 
-    if (funcName == "print") {
-        if (node->children.size() != 1) {
-            std::cerr << "Runtime error: print() expects 1 argument."
-                      << std::endl;
-            std::exit(1);
-        }
+    auto it = functions.find(funcName);
 
-        Value value = eval(node->children[0]);
-        printValue(value);
-
-        return value;
+    if (it == functions.end()) {
+        std::cerr << "Unknow functions: "
+                  << funcName
+                  << std::endl;
+        std::exit(1);
     }
 
-    if (funcName == "add") {
-        if (node->children.size() != 2) {
-            std::cerr << "Runtime error: add() expects 2 arguments."
-                      << std::endl;
-            std::exit(1);
-        }
+    std::vector<Value> args;
 
-        Value left = eval(node->children[0]);
-        Value right = eval(node->children[1]);
-
-        if (left.type != ValueType::INT || right.type != ValueType::INT) {
-            std::cerr << "Runtime error: add() only supports int."
-                      << std::endl;
-            std::exit(1);
-        }
-
-        return Value::makeInt(left.intValue + right.intValue);
+    for (ASTNode* child: node->children) {
+        args.push_back(eval(child));
     }
 
-    if (funcName == "sub") {
-        if (node->children.size() != 2) {
-            std::cerr << "Runtime error: sub() expects 2 arguments."
-                      << std::endl;
-            std::exit(1);
-        }
-
-        Value left = eval(node->children[0]);
-        Value right = eval(node->children[1]);
-
-        if (left.type != ValueType::INT || right.type != ValueType::INT) {
-            std::cerr << "Runtime error: sub() only supports int."
-                      << std::endl;
-            std::exit(1);
-        }
-
-        return Value::makeInt(left.intValue - right.intValue);
-    }
-
-    std::cerr << "Runtime error: unknown function '"
-              << funcName
-              << "'."
-              << std::endl;
-    std::exit(1);
+    return it->second(args);
 }
 
 void Interpreter::printValue(const Value& value) {
